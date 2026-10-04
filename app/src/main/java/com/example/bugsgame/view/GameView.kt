@@ -36,10 +36,14 @@ class GameView @JvmOverloads constructor(
     private var startTime = 0L
     private var isRunning = false
 
+    private var spawnIntervalMs = 1000L
+    private var lastSpawnTime = 0L
+
     fun startGame(maxBugs: Int, speed: Int, roundDurationSec: Int) {
         this.maxBugs = maxBugs
         this.speedMultiplier = speed / 5f
         this.roundDuration = roundDurationSec * 1000L
+        this.spawnIntervalMs = (700f / speedMultiplier).coerceAtLeast(200f).toLong()
 
         bugs.clear()
         score = 0
@@ -47,11 +51,12 @@ class GameView @JvmOverloads constructor(
         misses = 0
         isRunning = true
         startTime = System.currentTimeMillis()
+        lastSpawnTime = startTime
 
         onScoreChanged?.invoke(score)
         onStatsChanged?.invoke(hits, misses, accuracy)
 
-        repeat(maxBugs) { spawnBug() }
+        spawnBug()
         handler.post(gameLoop)
     }
 
@@ -64,10 +69,16 @@ class GameView @JvmOverloads constructor(
         override fun run() {
             if (!isRunning) return
 
-            val elapsed = System.currentTimeMillis() - startTime
+            val now = System.currentTimeMillis()
+            val elapsed = now - startTime
             if (elapsed >= roundDuration) {
                 finishGame()
                 return
+            }
+
+            if (bugs.size < maxBugs && now - lastSpawnTime >= spawnIntervalMs) {
+                spawnBug()
+                lastSpawnTime = now
             }
 
             updateBugs()
@@ -87,13 +98,16 @@ class GameView @JvmOverloads constructor(
         val h = height.toFloat().coerceAtLeast(1f)
         val type = pickRandomType()
 
+        val angle = Random.nextFloat() * 2f * Math.PI.toFloat()
+        val speed = type.baseSpeed * speedMultiplier
+
         bugs.add(
             Bug(
                 id = Bug.generateId(),
                 x = Random.nextFloat() * (w - type.size),
                 y = Random.nextFloat() * (h - type.size),
-                speedX = (Random.nextFloat() - 0.5f) * 10f * speedMultiplier * type.speedMultiplier,
-                speedY = (Random.nextFloat() - 0.5f) * 10f * speedMultiplier * type.speedMultiplier,
+                speedX = Math.cos(angle.toDouble()).toFloat() * speed,
+                speedY = Math.sin(angle.toDouble()).toFloat() * speed,
                 type = type
             )
         )
@@ -147,7 +161,6 @@ class GameView @JvmOverloads constructor(
             bugs.remove(hit)
             score += hit.score
             hits++
-            spawnBug()
         } else {
             score = (score - 1).coerceAtLeast(0)
             misses++

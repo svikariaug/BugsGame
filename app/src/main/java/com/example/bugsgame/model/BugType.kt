@@ -6,7 +6,7 @@ enum class BugType(
     val displayName: String,
     val drawableResId: Int,
     val size: Float,
-    val speedMultiplier: Float,
+    val baseSpeed: Float,
     val score: Int,
     val spawnWeight: Int
 ) {
@@ -14,7 +14,7 @@ enum class BugType(
         displayName = "Обычный",
         drawableResId = R.drawable.ic_bug_normal,
         size = 120f,
-        speedMultiplier = 1.0f,
+        baseSpeed = 5f,
         score = 1,
         spawnWeight = 70
     ),
@@ -22,7 +22,7 @@ enum class BugType(
         displayName = "Быстрый",
         drawableResId = R.drawable.ic_bug_fast,
         size = 90f,
-        speedMultiplier = 2.0f,
+        baseSpeed = 10f,
         score = 2,
         spawnWeight = 25
     ),
@@ -30,8 +30,8 @@ enum class BugType(
         displayName = "Редкий",
         drawableResId = R.drawable.ic_bug_rare,
         size = 150f,
-        speedMultiplier = 0.7f,
+        baseSpeed = 3f,
         score = 5,
         spawnWeight = 5
-    );
+    )
 }

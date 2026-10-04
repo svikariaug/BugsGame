@@ -9,20 +9,32 @@ import com.google.android.material.tabs.TabLayoutMediator
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var viewPager: ViewPager2
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         val tabLayout = findViewById<TabLayout>(R.id.tabLayout)
-        val viewPager = findViewById<ViewPager2>(R.id.viewPager)
+        viewPager = findViewById(R.id.viewPager)
 
         val adapter = ViewPagerAdapter(this)
         viewPager.adapter = adapter
 
-        val tabTitles = arrayOf("Регистрация", "Правила", "Авторы", "Настройки")
+        val tabTitles = arrayOf(
+            "Регистрация",
+            "Игра",
+            "Правила",
+            "Авторы",
+            "Настройки"
+        )
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->
             tab.text = tabTitles[position]
         }.attach()
+    }
+
+    fun setSwipeEnabled(enabled: Boolean) {
+        viewPager.isUserInputEnabled = enabled
     }
 }
