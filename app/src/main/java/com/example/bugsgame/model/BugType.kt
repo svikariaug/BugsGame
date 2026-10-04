@@ -1,5 +1,7 @@
 package com.example.bugsgame.model
 
+import com.example.bugsgame.R
+
 enum class BugType(
     val displayName: String,
     val drawableResId: Int,
