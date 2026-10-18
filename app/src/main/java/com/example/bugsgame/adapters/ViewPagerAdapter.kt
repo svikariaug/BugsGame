@@ -8,10 +8,11 @@ import com.example.bugsgame.fragments.GameFragment
 import com.example.bugsgame.fragments.RegistrationFragment
 import com.example.bugsgame.fragments.RulesFragment
 import com.example.bugsgame.fragments.SettingsFragment
+import com.example.bugsgame.fragments.RecordsFragment
 
 class ViewPagerAdapter(activity: FragmentActivity) : FragmentStateAdapter(activity) {
 
-    override fun getItemCount(): Int = 5
+    override fun getItemCount(): Int = 6
 
     override fun createFragment(position: Int): Fragment {
         return when (position) {
@@ -20,6 +21,7 @@ class ViewPagerAdapter(activity: FragmentActivity) : FragmentStateAdapter(activi
             2 -> RulesFragment()
             3 -> AuthorsFragment()
             4 -> SettingsFragment()
+            5 -> RecordsFragment()
             else -> RegistrationFragment()
         }
     }

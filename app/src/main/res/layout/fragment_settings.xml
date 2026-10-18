@@ -17,7 +17,6 @@
             android:textStyle="bold"
             android:layout_marginBottom="16dp" />
 
-        <!-- Скорость игры -->
         <TextView
             android:id="@+id/tvSpeedValue"
             android:layout_width="wrap_content"
@@ -30,7 +29,6 @@
             android:max="10"
             android:progress="5" />
 
-        <!-- Макс. количество тараканов -->
         <TextView
             android:id="@+id/tvMaxBugsValue"
             android:layout_width="wrap_content"
@@ -44,7 +42,6 @@
             android:max="50"
             android:progress="10" />
 
-        <!-- Интервал появления бонусов -->
         <TextView
             android:id="@+id/tvBonusIntervalValue"
             android:layout_width="wrap_content"
@@ -58,7 +55,6 @@
             android:max="60"
             android:progress="15" />
 
-        <!-- Длительность раунда -->
         <TextView
             android:id="@+id/tvRoundDurationValue"
             android:layout_width="wrap_content"
@@ -71,6 +67,28 @@
             android:layout_height="wrap_content"
             android:max="180"
             android:progress="60" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="32dp">
+
+            <Button
+                android:id="@+id/btnSaveSettings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Сохранить настройки" />
+
+            <Button
+                android:id="@+id/btnResetSettings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Сбросить по умолчанию"
+                android:backgroundTint="#D32F2F"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
 
     </LinearLayout>
 </ScrollView>

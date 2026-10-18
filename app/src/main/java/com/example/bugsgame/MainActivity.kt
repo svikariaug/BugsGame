@@ -26,7 +26,8 @@ class MainActivity : AppCompatActivity() {
             "Игра",
             "Правила",
             "Авторы",
-            "Настройки"
+            "Настройки",
+            "Рекорды"
         )
 
         TabLayoutMediator(tabLayout, viewPager) { tab, position ->

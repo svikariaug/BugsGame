@@ -5,28 +5,36 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.ImageView
 import android.widget.TextView
 import com.example.bugsgame.R
-import com.example.bugsgame.model.Author
+import com.example.bugsgame.data.entity.PlayerEntity
 
 class AuthorsAdapter(
     private val context: Context,
-    private val authors: List<Author>
+    private var players: List<PlayerEntity> = emptyList()
 ) : BaseAdapter() {
 
-    override fun getCount(): Int = authors.size
-    override fun getItem(position: Int): Any = authors[position]
-    override fun getItemId(position: Int): Long = position.toLong()
+    fun updateData(newPlayers: List<PlayerEntity>) {
+        players = newPlayers
+        notifyDataSetChanged()
+    }
+
+    override fun getCount(): Int = players.size
+    override fun getItem(position: Int): Any = players[position]
+    override fun getItemId(position: Int): Long = players[position].id
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
         val view = convertView ?: LayoutInflater.from(context)
             .inflate(R.layout.item_author, parent, false)
 
-        val author = authors[position]
+        val player = players[position]
 
-        view.findViewById<ImageView>(R.id.ivAuthorPhoto).setImageResource(author.photoResId)
-        view.findViewById<TextView>(R.id.tvAuthorName).text = author.name
+        val tvName = view.findViewById<TextView>(R.id.tvAuthorName)
+        val tvRole = view.findViewById<TextView>(R.id.tvAuthorRole)
+
+        tvName.text = player.fullName
+
+        tvRole.text = "${player.course} • ${player.gender}"
 
         return view
     }

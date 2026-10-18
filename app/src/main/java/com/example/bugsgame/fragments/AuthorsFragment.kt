@@ -6,16 +6,19 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ListView
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.example.bugsgame.R
 import com.example.bugsgame.adapters.AuthorsAdapter
-import com.example.bugsgame.model.Author
+import com.example.bugsgame.data.ScoreRepository
+import kotlinx.coroutines.launch
 
 class AuthorsFragment : Fragment() {
 
+    private lateinit var adapter: AuthorsAdapter
+    private lateinit var repository: ScoreRepository
+
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View? {
         return inflater.inflate(R.layout.fragment_authors, container, false)
     }
@@ -23,12 +26,17 @@ class AuthorsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val authors = listOf(
-            Author("Иванов Иван Иванович", R.drawable.avatar),
-            Author("Петров Пётр Петрович", R.drawable.avatar)
-        )
-
+        repository = ScoreRepository(requireContext())
         val listView = view.findViewById<ListView>(R.id.listViewAuthors)
-        listView.adapter = AuthorsAdapter(requireContext(), authors)
+
+        // Инициализируем адаптер пустым списком
+        adapter = AuthorsAdapter(requireContext())
+        listView.adapter = adapter
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            repository.getAllPlayers().collect { players ->
+                adapter.updateData(players)
+            }
+        }
     }
 }
