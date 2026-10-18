@@ -1,5 +1,6 @@
 package com.example.bugsgame.fragments
 
+import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -15,8 +16,12 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.example.bugsgame.Player
 import com.example.bugsgame.R
+import com.example.bugsgame.data.ScoreRepository
+import com.example.bugsgame.data.entity.PlayerEntity
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -86,6 +91,35 @@ class RegistrationFragment : Fragment() {
             val player = collectPlayerData()
             if (player != null) {
                 displayPlayer(player)
+
+                val repository = ScoreRepository(requireContext())
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val playerEntity = PlayerEntity(
+                        fullName = player.fullName,
+                        gender = player.gender,
+                        course = player.course,
+                        birthDate = player.birthDate,
+                        zodiac = player.zodiac,
+                        difficulty = player.difficulty
+                    )
+
+                    val newPlayerId = repository.savePlayer(playerEntity)
+
+                    val prefs = requireContext().getSharedPreferences(
+                        SettingsFragment.PREFS_NAME, Context.MODE_PRIVATE
+                    )
+
+                    prefs.edit()
+                        .putLong("current_player_id", newPlayerId)
+                        .putString("current_player_name", player.fullName)
+                        .putInt(SettingsFragment.KEY_SPEED, player.difficulty)
+                        .putInt(SettingsFragment.KEY_MAX_BUGS, SettingsFragment.DEFAULT_MAX_BUGS)
+                        .putInt(SettingsFragment.KEY_BONUS_INTERVAL, SettingsFragment.DEFAULT_BONUS_INTERVAL)
+                        .putInt(SettingsFragment.KEY_ROUND_DURATION, SettingsFragment.DEFAULT_ROUND_DURATION)
+                        .apply()
+
+                    Toast.makeText(requireContext(), "Игрок сохранен! Настройки применены.", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

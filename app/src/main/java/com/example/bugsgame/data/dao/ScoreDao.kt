@@ -17,9 +17,10 @@ interface ScoreDao {
         FROM scores s
         INNER JOIN players ON s.playerId = players.id 
         WHERE s.score = (
-            SELECT MAX(score) FROM scores s2 WHERE s2.playerId = s.playerId
+            SELECT MAX(score) FROM scores s2 
+            WHERE s2.playerId = s.playerId AND s2.difficulty = s.difficulty
         )
-        GROUP BY s.playerId
+        GROUP BY s.playerId, s.difficulty
         ORDER BY s.score DESC
     """)
     fun getLeaderboard(): Flow<List<LeaderboardItem>>

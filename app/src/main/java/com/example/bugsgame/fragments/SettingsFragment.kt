@@ -6,10 +6,15 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.example.bugsgame.R
+import com.example.bugsgame.data.ScoreRepository
+import kotlinx.coroutines.launch
 
 class SettingsFragment : Fragment() {
 
@@ -28,22 +33,16 @@ class SettingsFragment : Fragment() {
 
     private lateinit var sbSpeed: SeekBar
     private lateinit var tvSpeedValue: TextView
-
     private lateinit var sbMaxBugs: SeekBar
     private lateinit var tvMaxBugsValue: TextView
-
     private lateinit var sbBonusInterval: SeekBar
     private lateinit var tvBonusIntervalValue: TextView
-
     private lateinit var sbRoundDuration: SeekBar
     private lateinit var tvRoundDurationValue: TextView
-
     private lateinit var prefs: SharedPreferences
 
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View? {
         return inflater.inflate(R.layout.fragment_settings, container, false)
     }
@@ -55,13 +54,10 @@ class SettingsFragment : Fragment() {
 
         sbSpeed = view.findViewById(R.id.sbSpeed)
         tvSpeedValue = view.findViewById(R.id.tvSpeedValue)
-
         sbMaxBugs = view.findViewById(R.id.sbMaxBugs)
         tvMaxBugsValue = view.findViewById(R.id.tvMaxBugsValue)
-
         sbBonusInterval = view.findViewById(R.id.sbBonusInterval)
         tvBonusIntervalValue = view.findViewById(R.id.tvBonusIntervalValue)
-
         sbRoundDuration = view.findViewById(R.id.sbRoundDuration)
         tvRoundDurationValue = view.findViewById(R.id.tvRoundDurationValue)
 
@@ -72,6 +68,91 @@ class SettingsFragment : Fragment() {
 
         loadSettings()
         setupListeners()
+
+        view.findViewById<Button>(R.id.btnSaveSettings).setOnClickListener {
+            saveSettings()
+        }
+
+        view.findViewById<Button>(R.id.btnResetSettings).setOnClickListener {
+            resetSettings()
+        }
+    }
+
+    private fun setupListeners() {
+        sbSpeed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvSpeedValue.text = "Скорость игры: $progress"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        sbMaxBugs.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvMaxBugsValue.text = "Макс. тараканов: $progress"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        sbBonusInterval.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvBonusIntervalValue.text = "Интервал бонусов: $progress сек"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        sbRoundDuration.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                tvRoundDurationValue.text = "Длительность раунда: $progress сек"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+    }
+
+    private fun saveSettings() {
+        val currentPlayerId = prefs.getLong("current_player_id", -1L)
+
+        prefs.edit()
+            .putInt(KEY_MAX_BUGS, sbMaxBugs.progress)
+            .putInt(KEY_BONUS_INTERVAL, sbBonusInterval.progress)
+            .putInt(KEY_ROUND_DURATION, sbRoundDuration.progress)
+            .apply()
+
+        if (currentPlayerId != -1L) {
+            val repository = ScoreRepository(requireContext())
+            viewLifecycleOwner.lifecycleScope.launch {
+                repository.updatePlayerDifficulty(currentPlayerId, sbSpeed.progress)
+                prefs.edit().putInt(KEY_SPEED, sbSpeed.progress).apply()
+                Toast.makeText(requireContext(), "Сложность игрока обновлена!", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            prefs.edit().putInt(KEY_SPEED, sbSpeed.progress).apply()
+            Toast.makeText(requireContext(), "Настройки сохранены (без игрока)", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun resetSettings() {
+        prefs.edit()
+            .putInt(KEY_SPEED, DEFAULT_SPEED)
+            .putInt(KEY_MAX_BUGS, DEFAULT_MAX_BUGS)
+            .putInt(KEY_BONUS_INTERVAL, DEFAULT_BONUS_INTERVAL)
+            .putInt(KEY_ROUND_DURATION, DEFAULT_ROUND_DURATION)
+            .apply()
+
+        sbSpeed.progress = DEFAULT_SPEED
+        sbMaxBugs.progress = DEFAULT_MAX_BUGS
+        sbBonusInterval.progress = DEFAULT_BONUS_INTERVAL
+        sbRoundDuration.progress = DEFAULT_ROUND_DURATION
+
+        tvSpeedValue.text = "Скорость игры: $DEFAULT_SPEED"
+        tvMaxBugsValue.text = "Макс. тараканов: $DEFAULT_MAX_BUGS"
+        tvBonusIntervalValue.text = "Интервал бонусов: $DEFAULT_BONUS_INTERVAL сек"
+        tvRoundDurationValue.text = "Длительность раунда: $DEFAULT_ROUND_DURATION сек"
+
+        Toast.makeText(requireContext(), "Настройки сброшены!", Toast.LENGTH_SHORT).show()
     }
 
     private fun loadSettings() {
@@ -90,49 +171,6 @@ class SettingsFragment : Fragment() {
         val roundDuration = prefs.getInt(KEY_ROUND_DURATION, DEFAULT_ROUND_DURATION)
         sbRoundDuration.progress = roundDuration
         tvRoundDurationValue.text = "Длительность раунда: $roundDuration сек"
-    }
-
-    private fun setupListeners() {
-
-        sbSpeed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                tvSpeedValue.text = "Скорость игры: $progress"
-                prefs.edit().putInt(KEY_SPEED, progress).apply()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        sbMaxBugs.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                tvMaxBugsValue.text = "Макс. тараканов: $progress"
-                prefs.edit().putInt(KEY_MAX_BUGS, progress).apply()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        sbBonusInterval.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                tvBonusIntervalValue.text = "Интервал бонусов: $progress сек"
-                prefs.edit().putInt(KEY_BONUS_INTERVAL, progress).apply()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        sbRoundDuration.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                tvRoundDurationValue.text = "Длительность раунда: $progress сек"
-                prefs.edit().putInt(KEY_ROUND_DURATION, progress).apply()
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
     }
 
     fun getSpeed(): Int = prefs.getInt(KEY_SPEED, DEFAULT_SPEED)

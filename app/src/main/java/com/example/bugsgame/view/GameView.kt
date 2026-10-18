@@ -30,6 +30,8 @@ class GameView @JvmOverloads constructor(
     var onStatsChanged: ((Int, Int, Float) -> Unit)? = null
     var onGameFinished: ((Int, Int, Int, Float) -> Unit)? = null
 
+    var onTimeChanged: ((Int) -> Unit)? = null
+
     private var maxBugs = 10
     private var speedMultiplier = 1.0f
     private var roundDuration = 60_000L
@@ -38,6 +40,8 @@ class GameView @JvmOverloads constructor(
 
     private var spawnIntervalMs = 1000L
     private var lastSpawnTime = 0L
+
+    private var lastTimerUpdateSecond = -1L
 
     fun startGame(maxBugs: Int, speed: Int, roundDurationSec: Int) {
         this.maxBugs = maxBugs
@@ -56,6 +60,9 @@ class GameView @JvmOverloads constructor(
         onScoreChanged?.invoke(score)
         onStatsChanged?.invoke(hits, misses, accuracy)
 
+        onTimeChanged?.invoke(roundDurationSec)
+        lastTimerUpdateSecond = roundDurationSec.toLong()
+
         spawnBug()
         handler.post(gameLoop)
     }
@@ -71,9 +78,18 @@ class GameView @JvmOverloads constructor(
 
             val now = System.currentTimeMillis()
             val elapsed = now - startTime
-            if (elapsed >= roundDuration) {
+            val remainingMs = roundDuration - elapsed
+
+            if (remainingMs <= 0) {
+                onTimeChanged?.invoke(0)
                 finishGame()
                 return
+            }
+
+            val remainingSec = (remainingMs / 1000).toInt()
+            if (remainingSec.toLong() != lastTimerUpdateSecond) {
+                lastTimerUpdateSecond = remainingSec.toLong()
+                onTimeChanged?.invoke(remainingSec)
             }
 
             if (bugs.size < maxBugs && now - lastSpawnTime >= spawnIntervalMs) {
