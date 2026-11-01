@@ -2,6 +2,10 @@ package com.example.bugsgame.view
 
 import android.content.Context
 import android.graphics.Canvas
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
@@ -15,10 +19,16 @@ import kotlin.random.Random
 class GameView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
-) : View(context, attrs) {
+) : View(context, attrs), SensorEventListener {
 
     private val bugs = mutableListOf<Bug>()
     private val handler = Handler(Looper.getMainLooper())
+
+    private lateinit var sensorManager: SensorManager
+    private var accelerometer: Sensor? = null
+    private var tiltX = 0f
+    private var tiltY = 0f
+    private var isTiltModeActive = false
 
     var score: Int = 0; private set
     var hits: Int = 0; private set
@@ -43,6 +53,31 @@ class GameView @JvmOverloads constructor(
 
     private var lastTimerUpdateSecond = -1L
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        accelerometer?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        sensorManager.unregisterListener(this)
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
+            tiltX = event.values[0]
+            tiltY = event.values[1]
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        // Не используется
+    }
+
     fun startGame(maxBugs: Int, speed: Int, roundDurationSec: Int) {
         this.maxBugs = maxBugs
         this.speedMultiplier = speed / 5f
@@ -54,6 +89,7 @@ class GameView @JvmOverloads constructor(
         hits = 0
         misses = 0
         isRunning = true
+        isTiltModeActive = false
         startTime = System.currentTimeMillis()
         lastSpawnTime = startTime
 
