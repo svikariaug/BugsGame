@@ -6,12 +6,15 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
+import com.example.bugsgame.R
 import com.example.bugsgame.model.Bug
 import com.example.bugsgame.model.BugType
 import kotlin.random.Random
@@ -30,6 +33,15 @@ class GameView @JvmOverloads constructor(
     private var tiltY = 0f
     private var isTiltModeActive = false
 
+    private var bonusX = 0f
+    private var bonusY = 0f
+    private var bonusActive = false
+    private var lastBonusTime = 0L
+    private var bonusIntervalMs = 15_000L
+
+    private lateinit var soundPool: SoundPool
+    private var soundId = 0
+
     var score: Int = 0; private set
     var hits: Int = 0; private set
     var misses: Int = 0; private set
@@ -39,7 +51,6 @@ class GameView @JvmOverloads constructor(
     var onScoreChanged: ((Int) -> Unit)? = null
     var onStatsChanged: ((Int, Int, Float) -> Unit)? = null
     var onGameFinished: ((Int, Int, Int, Float) -> Unit)? = null
-
     var onTimeChanged: ((Int) -> Unit)? = null
 
     private var maxBugs = 10
@@ -52,6 +63,20 @@ class GameView @JvmOverloads constructor(
     private var lastSpawnTime = 0L
 
     private var lastTimerUpdateSecond = -1L
+
+    init {
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        soundPool = SoundPool.Builder()
+            .setMaxStreams(1)
+            .setAudioAttributes(audioAttributes)
+            .build()
+
+        soundId = soundPool.load(context, R.raw.bug_scream, 1)
+    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -75,14 +100,14 @@ class GameView @JvmOverloads constructor(
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-        // Не используется
     }
 
-    fun startGame(maxBugs: Int, speed: Int, roundDurationSec: Int) {
+    fun startGame(maxBugs: Int, speed: Int, roundDurationSec: Int, bonusIntervalSec: Int) {
         this.maxBugs = maxBugs
         this.speedMultiplier = speed / 5f
         this.roundDuration = roundDurationSec * 1000L
         this.spawnIntervalMs = (700f / speedMultiplier).coerceAtLeast(200f).toLong()
+        this.bonusIntervalMs = bonusIntervalSec * 1000L
 
         bugs.clear()
         score = 0
@@ -90,8 +115,10 @@ class GameView @JvmOverloads constructor(
         misses = 0
         isRunning = true
         isTiltModeActive = false
+        bonusActive = false
         startTime = System.currentTimeMillis()
         lastSpawnTime = startTime
+        lastBonusTime = startTime
 
         onScoreChanged?.invoke(score)
         onStatsChanged?.invoke(hits, misses, accuracy)
@@ -128,6 +155,11 @@ class GameView @JvmOverloads constructor(
                 onTimeChanged?.invoke(remainingSec)
             }
 
+            if (!bonusActive && now - lastBonusTime >= bonusIntervalMs) {
+                spawnBonus()
+                lastBonusTime = now
+            }
+
             if (bugs.size < maxBugs && now - lastSpawnTime >= spawnIntervalMs) {
                 spawnBug()
                 lastSpawnTime = now
@@ -143,6 +175,12 @@ class GameView @JvmOverloads constructor(
         isRunning = false
         handler.removeCallbacks(gameLoop)
         onGameFinished?.invoke(score, hits, misses, accuracy)
+    }
+
+    private fun spawnBonus() {
+        bonusX = Random.nextFloat() * (width - 100f)
+        bonusY = Random.nextFloat() * (height - 100f)
+        bonusActive = true
     }
 
     private fun spawnBug() {
@@ -179,10 +217,17 @@ class GameView @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         bugs.forEach { bug ->
-            bug.x += bug.speedX
-            bug.y += bug.speedY
-            if (bug.x <= 0 || bug.x + bug.size >= w) bug.speedX *= -1
-            if (bug.y <= 0 || bug.y + bug.size >= h) bug.speedY *= -1
+            if (isTiltModeActive) {
+                bug.x += tiltX * 0.8f
+                bug.y += tiltY * 0.8f
+            } else {
+                bug.x += bug.speedX
+                bug.y += bug.speedY
+                if (bug.x <= 0 || bug.x + bug.size >= w) bug.speedX *= -1
+                if (bug.y <= 0 || bug.y + bug.size >= h) bug.speedY *= -1
+            }
+            bug.x = bug.x.coerceIn(0f, w - bug.size)
+            bug.y = bug.y.coerceIn(0f, h - bug.size)
         }
     }
 
@@ -198,11 +243,31 @@ class GameView @JvmOverloads constructor(
             )
             drawable.draw(canvas)
         }
+
+        if (bonusActive) {
+            val bonusDrawable = ContextCompat.getDrawable(context, R.drawable.ic_bonus)
+            bonusDrawable?.setBounds(
+                bonusX.toInt(),
+                bonusY.toInt(),
+                (bonusX + 100).toInt(),
+                (bonusY + 100).toInt()
+            )
+            bonusDrawable?.draw(canvas)
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!isRunning) return false
         if (event.action != MotionEvent.ACTION_DOWN) return false
+
+        if (bonusActive && event.x >= bonusX && event.x <= bonusX + 100
+            && event.y >= bonusY && event.y <= bonusY + 100) {
+            bonusActive = false
+            isTiltModeActive = true
+            soundPool.play(soundId, 1f, 1f, 1, 0, 1f)
+            invalidate()
+            return true
+        }
 
         val hit = bugs.firstOrNull { bug ->
             event.x >= bug.x && event.x <= bug.x + bug.size &&
@@ -223,5 +288,10 @@ class GameView @JvmOverloads constructor(
 
         invalidate()
         return true
+    }
+
+    fun destroy() {
+        soundPool.release()
+        handler.removeCallbacks(gameLoop)
     }
 }
