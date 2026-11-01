@@ -242,9 +242,9 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun pickRandomType(): BugType {
-        val totalWeight = BugType.values().sumOf { it.spawnWeight }
+        val totalWeight = BugType.entries.sumOf { it.spawnWeight }
         var r = Random.nextInt(totalWeight)
-        for (type in BugType.values()) {
+        for (type in BugType.entries) {
             r -= type.spawnWeight
             if (r < 0) return type
         }
@@ -316,7 +316,7 @@ class GameView @JvmOverloads constructor(
         if (hit != null) {
             bugs.remove(hit)
             if (hit.type == BugType.GOLD) {
-                val bonusScore = (goldRate * 0.01).toInt().coerceAtLeast(10)
+                val bonusScore = (goldRate * 0.1).toInt().coerceAtLeast(1)
                 score += bonusScore
             } else {
                 score += hit.score

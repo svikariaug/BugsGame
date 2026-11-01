@@ -2,13 +2,11 @@ package com.example.bugsgame.data.network
 
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import org.simpleframework.xml.convert.AnnotationStrategy
-import org.simpleframework.xml.core.Persister
 import retrofit2.Retrofit
-import retrofit2.converter.simplexml.SimpleXmlConverterFactory
+import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    private const val BASE_URL = "https://www.cbr.ru/"
+    private const val BASE_URL = "https://cbr.ru/"
 
     val api: CbrApi by lazy {
         val logging = HttpLoggingInterceptor().apply {
@@ -17,14 +15,14 @@ object RetrofitClient {
 
         val client = OkHttpClient.Builder()
             .addInterceptor(logging)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
             .build()
-
-        val serializer = Persister(AnnotationStrategy())
 
         Retrofit.Builder()
             .baseUrl(BASE_URL)
             .client(client)
-            .addConverterFactory(SimpleXmlConverterFactory.createNonStrict(serializer))
+            .addConverterFactory(retrofit2.converter.scalars.ScalarsConverterFactory.create())
             .build()
             .create(CbrApi::class.java)
     }

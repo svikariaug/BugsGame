@@ -12,6 +12,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.bugsgame.MainActivity
 import com.example.bugsgame.R
+import com.example.bugsgame.data.GoldRepository
 import com.example.bugsgame.data.ScoreRepository
 import com.example.bugsgame.dialogs.PlayerSelectionDialog
 import com.example.bugsgame.view.GameView
@@ -24,9 +25,12 @@ class GameFragment : Fragment() {
     private lateinit var tvAccuracy: TextView
     private lateinit var tvCurrentPlayer: TextView
     private lateinit var tvTimer: TextView
+    private lateinit var tvGoldRate: TextView
     private lateinit var btnSelectPlayer: Button
 
     private lateinit var repository: ScoreRepository
+    private lateinit var goldRepository: GoldRepository
+
     private var currentGameDifficulty = 5
 
     override fun onCreateView(
@@ -41,12 +45,14 @@ class GameFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         repository = ScoreRepository(requireContext())
+        goldRepository = GoldRepository()
 
         gameView = view.findViewById(R.id.gameView)
         tvScore = view.findViewById(R.id.tvScore)
         tvAccuracy = view.findViewById(R.id.tvAccuracy)
         tvCurrentPlayer = view.findViewById(R.id.tvCurrentPlayer)
         tvTimer = view.findViewById(R.id.tvTimer)
+        tvGoldRate = view.findViewById(R.id.tvGoldRate)
         btnSelectPlayer = view.findViewById(R.id.btnSelectPlayer)
 
         updateCurrentPlayerName()
@@ -113,6 +119,11 @@ class GameFragment : Fragment() {
                 val player = repository.getPlayerById(currentPlayerId)
                 val speed = player?.difficulty ?: SettingsFragment.DEFAULT_SPEED
                 currentGameDifficulty = speed
+
+                // Загрузка курса золота
+                val goldRate = goldRepository.getCurrentGoldRate()
+                gameView.setGoldRate(goldRate)
+                tvGoldRate.text = "Золото: %.2f ₽".format(goldRate)
 
                 setSwipeEnabled(false)
                 btnSelectPlayer.isEnabled = false

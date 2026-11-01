@@ -74,6 +74,14 @@
                 android:layout_height="wrap_content"
                 android:text="Точность: 0%"
                 android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvGoldRate"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Золото: 0 ₽"
+                android:textSize="12sp"
+                android:textColor="#D4AF37" />
         </LinearLayout>
     </LinearLayout>
 
