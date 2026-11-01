@@ -40,6 +40,10 @@ class GameView @JvmOverloads constructor(
     private var lastBonusTime = 0L
     private var bonusIntervalMs = 15_000L
 
+    private var goldRate = 0.0
+    private var lastGoldSpawnTime = 0L
+    private val goldSpawnIntervalMs = 20_000L
+
     private lateinit var soundPool: SoundPool
     private var soundId = 0
 
@@ -103,6 +107,10 @@ class GameView @JvmOverloads constructor(
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
     }
 
+    fun setGoldRate(rate: Double) {
+        this.goldRate = rate
+    }
+
     fun startGame(maxBugs: Int, speed: Int, roundDurationSec: Int, bonusIntervalSec: Int) {
         this.maxBugs = maxBugs
         this.speedMultiplier = speed / 5f
@@ -121,6 +129,7 @@ class GameView @JvmOverloads constructor(
         startTime = System.currentTimeMillis()
         lastSpawnTime = startTime
         lastBonusTime = startTime
+        lastGoldSpawnTime = startTime
 
         onScoreChanged?.invoke(score)
         onStatsChanged?.invoke(hits, misses, accuracy)
@@ -166,6 +175,11 @@ class GameView @JvmOverloads constructor(
                 lastBonusTime = now
             }
 
+            if (now - lastGoldSpawnTime >= goldSpawnIntervalMs) {
+                spawnGoldBug()
+                lastGoldSpawnTime = now
+            }
+
             if (bugs.size < maxBugs && now - lastSpawnTime >= spawnIntervalMs) {
                 spawnBug()
                 lastSpawnTime = now
@@ -205,6 +219,24 @@ class GameView @JvmOverloads constructor(
                 speedX = Math.cos(angle.toDouble()).toFloat() * speed,
                 speedY = Math.sin(angle.toDouble()).toFloat() * speed,
                 type = type
+            )
+        )
+    }
+
+    private fun spawnGoldBug() {
+        val w = width.toFloat().coerceAtLeast(1f)
+        val h = height.toFloat().coerceAtLeast(1f)
+        val angle = Random.nextFloat() * 2f * Math.PI.toFloat()
+        val speed = BugType.GOLD.baseSpeed * speedMultiplier
+
+        bugs.add(
+            Bug(
+                id = Bug.generateId(),
+                x = Random.nextFloat() * (w - BugType.GOLD.size),
+                y = Random.nextFloat() * (h - BugType.GOLD.size),
+                speedX = Math.cos(angle.toDouble()).toFloat() * speed,
+                speedY = Math.sin(angle.toDouble()).toFloat() * speed,
+                type = BugType.GOLD
             )
         )
     }
@@ -283,7 +315,12 @@ class GameView @JvmOverloads constructor(
 
         if (hit != null) {
             bugs.remove(hit)
-            score += hit.score
+            if (hit.type == BugType.GOLD) {
+                val bonusScore = (goldRate * 0.01).toInt().coerceAtLeast(10)
+                score += bonusScore
+            } else {
+                score += hit.score
+            }
             hits++
         } else {
             score = (score - 1).coerceAtLeast(0)

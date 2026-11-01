@@ -33,5 +33,13 @@ enum class BugType(
         baseSpeed = 3f,
         score = 5,
         spawnWeight = 5
-    )
+    ),
+    GOLD(
+        displayName = "Золотой",
+        drawableResId = R.drawable.ic_bug_gold,
+        size = 130f,
+        baseSpeed = 3f,
+        score = 0,
+        spawnWeight = 0
+    );
 }
