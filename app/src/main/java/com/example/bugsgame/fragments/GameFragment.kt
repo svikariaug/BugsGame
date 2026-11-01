@@ -101,6 +101,7 @@ class GameFragment : Fragment() {
 
             val maxBugs = prefs.getInt(SettingsFragment.KEY_MAX_BUGS, SettingsFragment.DEFAULT_MAX_BUGS)
             val roundDuration = prefs.getInt(SettingsFragment.KEY_ROUND_DURATION, SettingsFragment.DEFAULT_ROUND_DURATION)
+            val bonusInterval = prefs.getInt(SettingsFragment.KEY_BONUS_INTERVAL, SettingsFragment.DEFAULT_BONUS_INTERVAL)
             val currentPlayerId = prefs.getLong("current_player_id", -1L)
 
             if (currentPlayerId == -1L) {
@@ -115,7 +116,7 @@ class GameFragment : Fragment() {
 
                 setSwipeEnabled(false)
                 btnSelectPlayer.isEnabled = false
-                gameView.startGame(maxBugs, speed, roundDuration)
+                gameView.startGame(maxBugs, speed, roundDuration, bonusInterval)
             }
         }
 
@@ -162,6 +163,11 @@ class GameFragment : Fragment() {
         gameView.stopGame()
         setSwipeEnabled(true)
         btnSelectPlayer.isEnabled = true
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        gameView.destroy()
     }
 
     private fun setSwipeEnabled(enabled: Boolean) {
