@@ -32,6 +32,7 @@ class GameView @JvmOverloads constructor(
     private var tiltX = 0f
     private var tiltY = 0f
     private var isTiltModeActive = false
+    private var tiltModeEndTime = 0L
 
     private var bonusX = 0f
     private var bonusY = 0f
@@ -94,7 +95,7 @@ class GameView @JvmOverloads constructor(
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
-            tiltX = event.values[0]
+            tiltX = -event.values[0]
             tiltY = event.values[1]
         }
     }
@@ -115,6 +116,7 @@ class GameView @JvmOverloads constructor(
         misses = 0
         isRunning = true
         isTiltModeActive = false
+        tiltModeEndTime = 0L
         bonusActive = false
         startTime = System.currentTimeMillis()
         lastSpawnTime = startTime
@@ -147,6 +149,10 @@ class GameView @JvmOverloads constructor(
                 onTimeChanged?.invoke(0)
                 finishGame()
                 return
+            }
+
+            if (isTiltModeActive && now >= tiltModeEndTime) {
+                isTiltModeActive = false
             }
 
             val remainingSec = (remainingMs / 1000).toInt()
@@ -218,7 +224,7 @@ class GameView @JvmOverloads constructor(
         val h = height.toFloat()
         bugs.forEach { bug ->
             if (isTiltModeActive) {
-                bug.x += tiltX * 0.8f
+                bug.x += tiltX * 1.5f
                 bug.y += tiltY * 0.8f
             } else {
                 bug.x += bug.speedX
@@ -264,6 +270,7 @@ class GameView @JvmOverloads constructor(
             && event.y >= bonusY && event.y <= bonusY + 100) {
             bonusActive = false
             isTiltModeActive = true
+            tiltModeEndTime = System.currentTimeMillis() + 7000L
             soundPool.play(soundId, 1f, 1f, 1, 0, 1f)
             invalidate()
             return true
