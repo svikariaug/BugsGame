@@ -316,12 +316,13 @@ class GameView @JvmOverloads constructor(
         if (hit != null) {
             bugs.remove(hit)
             if (hit.type == BugType.GOLD) {
-                val bonusScore = (goldRate * 0.1).toInt().coerceAtLeast(1)
+                val bonusScore = (goldRate * 0.001).toInt().coerceAtLeast(1)
                 score += bonusScore
             } else {
                 score += hit.score
             }
             hits++
+
         } else {
             score = (score - 1).coerceAtLeast(0)
             misses++

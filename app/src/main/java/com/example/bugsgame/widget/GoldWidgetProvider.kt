@@ -34,7 +34,11 @@ class GoldWidgetProvider : AppWidgetProvider() {
             val goldRate = GoldRepository().getCurrentGoldRate()
 
             withContext(Dispatchers.Main) {
-                views.setTextViewText(R.id.tvGoldWidgetRate, "%.2f ₽".format(goldRate))
+                if (goldRate > 0.0) {
+                    views.setTextViewText(R.id.tvGoldWidgetRate, "%.2f ₽".format(goldRate))
+                } else {
+                    views.setTextViewText(R.id.tvGoldWidgetRate, "Ошибка сети")
+                }
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
         }

@@ -14,28 +14,28 @@ class GoldRepository {
             val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
             val now = Calendar.getInstance()
             val dateTo = dateFormat.format(now.time)
-
-            now.add(Calendar.DAY_OF_MONTH, -30)
+            now.add(Calendar.DAY_OF_MONTH, -60)
             val dateFrom = dateFormat.format(now.time)
 
-            Log.d("GOLD_DEBUG", "Запрос курса с $dateFrom по $dateTo")
+            Log.d("GOLD_DEBUG", "Запрос металлов с $dateFrom по $dateTo")
 
-            val xmlString = RetrofitClient.api.getGoldRateRaw(dateFrom, dateTo)
+            val xmlString = RetrofitClient.api.getMetalsRateRaw(dateFrom, dateTo)
+            val recordRegex = Regex("<Record[^>]*Code=\"1\"[^>]*>(.*?)</Record>", RegexOption.DOT_MATCHES_ALL)
+            val records = recordRegex.findAll(xmlString).toList()
 
-            Log.d("GOLD_DEBUG", "XML получен, размер: ${xmlString.length}")
+            if (records.isNotEmpty()) {
+                val lastRecord = records.last().groupValues[1]
+                val buyRegex = Regex("<Buy>(.*?)</Buy>")
+                val buyMatch = buyRegex.find(lastRecord)
 
-            val regex = Regex("<Value>(.*?)</Value>")
-            val matches = regex.findAll(xmlString).toList()
-
-            if (matches.isNotEmpty()) {
-                val lastValue = matches.last().groupValues[1]
-                val rate = lastValue.replace(",", ".").toDoubleOrNull() ?: 0.0
-                Log.d("GOLD_DEBUG", "Курс: $rate")
-                rate
-            } else {
-                Log.e("GOLD_DEBUG", "Не найдено ни одного тега <Value>")
-                0.0
+                if (buyMatch != null) {
+                    val rate = buyMatch.groupValues[1].replace(",", ".").toDoubleOrNull() ?: 0.0
+                    Log.d("GOLD_DEBUG", "Курс золота: $rate")
+                    return@withContext rate
+                }
             }
+            Log.e("GOLD_DEBUG", "Не удалось найти курс золота в ответе")
+            0.0
         } catch (e: Exception) {
             Log.e("GOLD_DEBUG", "ОШИБКА: ${e.message}", e)
             0.0
