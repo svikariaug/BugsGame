@@ -9,7 +9,10 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.bugsgame.GameViewModel
 import com.example.bugsgame.MainActivity
 import com.example.bugsgame.R
 import com.example.bugsgame.data.GoldRepository
@@ -17,6 +20,8 @@ import com.example.bugsgame.data.ScoreRepository
 import com.example.bugsgame.dialogs.PlayerSelectionDialog
 import com.example.bugsgame.view.GameView
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class GameFragment : Fragment() {
 
@@ -28,24 +33,20 @@ class GameFragment : Fragment() {
     private lateinit var tvGoldRate: TextView
     private lateinit var btnSelectPlayer: Button
 
-    private lateinit var repository: ScoreRepository
-    private lateinit var goldRepository: GoldRepository
+    private val gameViewModel: GameViewModel by viewModel()
+    private val repository: ScoreRepository by inject()
+    private val goldRepository: GoldRepository by inject()
 
     private var currentGameDifficulty = 5
 
     override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View? {
         return inflater.inflate(R.layout.fragment_game, container, false)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        repository = ScoreRepository(requireContext())
-        goldRepository = GoldRepository()
 
         gameView = view.findViewById(R.id.gameView)
         tvScore = view.findViewById(R.id.tvScore)
@@ -55,18 +56,23 @@ class GameFragment : Fragment() {
         tvGoldRate = view.findViewById(R.id.tvGoldRate)
         btnSelectPlayer = view.findViewById(R.id.btnSelectPlayer)
 
+        gameView.viewModel = gameViewModel
+
+        observeViewModel()
         updateCurrentPlayerName()
+
+        if (gameViewModel.goldRate.value == 0.0) {
+            loadGoldRate()
+        }
+
+        if (gameViewModel.isGameRunning) {
+            gameView.resumeGame()
+            setSwipeEnabled(false)
+            btnSelectPlayer.isEnabled = false
+        }
 
         btnSelectPlayer.setOnClickListener {
             PlayerSelectionDialog().show(parentFragmentManager, "player_select")
-        }
-
-        gameView.onScoreChanged = { score ->
-            tvScore.text = "Очки: $score"
-        }
-
-        gameView.onStatsChanged = { _, _, accuracy ->
-            tvAccuracy.text = "Точность: ${"%.1f".format(accuracy)}%"
         }
 
         gameView.onTimeChanged = { seconds ->
@@ -88,12 +94,8 @@ class GameFragment : Fragment() {
                 .replace(
                     android.R.id.content,
                     GameResultFragment.newInstance(
-                        playerId = currentPlayerId,
-                        score = score,
-                        hits = hits,
-                        misses = misses,
-                        accuracy = accuracy,
-                        difficulty = currentGameDifficulty
+                        playerId = currentPlayerId, score = score, hits = hits,
+                        misses = misses, accuracy = accuracy, difficulty = currentGameDifficulty
                     )
                 )
                 .addToBackStack(null)
@@ -120,10 +122,9 @@ class GameFragment : Fragment() {
                 val speed = player?.difficulty ?: SettingsFragment.DEFAULT_SPEED
                 currentGameDifficulty = speed
 
-                // Загрузка курса золота
-                val goldRate = goldRepository.getCurrentGoldRate()
-                gameView.setGoldRate(goldRate)
-                tvGoldRate.text = "Золото: %.2f ₽".format(goldRate)
+                if (gameViewModel.goldRate.value == 0.0) {
+                    loadGoldRate()
+                }
 
                 setSwipeEnabled(false)
                 btnSelectPlayer.isEnabled = false
@@ -134,7 +135,38 @@ class GameFragment : Fragment() {
         view.findViewById<Button>(R.id.btnStop).setOnClickListener {
             setSwipeEnabled(true)
             btnSelectPlayer.isEnabled = true
-            gameView.stopGame()
+            gameView.pauseGame()
+            gameViewModel.isGameRunning = false
+            gameViewModel.resetGame()
+        }
+    }
+
+    private fun loadGoldRate() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val goldRate = goldRepository.getCurrentGoldRate()
+            gameViewModel.setGoldRate(goldRate)
+        }
+    }
+
+    private fun observeViewModel() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    gameViewModel.score.collect { score ->
+                        tvScore.text = "Очки: $score"
+                    }
+                }
+                launch {
+                    gameViewModel.accuracy.collect { accuracy ->
+                        tvAccuracy.text = "Точность: ${"%.1f".format(accuracy)}%"
+                    }
+                }
+                launch {
+                    gameViewModel.goldRate.collect { rate ->
+                        tvGoldRate.text = "Золото: %.2f ₽".format(rate)
+                    }
+                }
+            }
         }
     }
 
@@ -171,7 +203,7 @@ class GameFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
-        gameView.stopGame()
+        gameView.pauseGame()
         setSwipeEnabled(true)
         btnSelectPlayer.isEnabled = true
     }
