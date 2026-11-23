@@ -8,12 +8,16 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.View
+import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import com.example.bugsgame.GameViewModel
 import com.example.bugsgame.R
 import com.example.bugsgame.model.Bug
 import com.example.bugsgame.model.BugType
@@ -24,49 +28,28 @@ class GameView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs), SensorEventListener {
 
-    private val bugs = mutableListOf<Bug>()
+    var viewModel: GameViewModel? = null
+
+    private val bugs: MutableList<Bug>
+        get() = viewModel?.bugs ?: mutableListOf()
+
     private val handler = Handler(Looper.getMainLooper())
 
     private lateinit var sensorManager: SensorManager
     private var accelerometer: Sensor? = null
+
     private var tiltX = 0f
     private var tiltY = 0f
-    private var isTiltModeActive = false
-    private var tiltModeEndTime = 0L
-
-    private var bonusX = 0f
-    private var bonusY = 0f
-    private var bonusActive = false
-    private var lastBonusTime = 0L
-    private var bonusIntervalMs = 15_000L
-
-    private var goldRate = 0.0
-    private var lastGoldSpawnTime = 0L
-    private val goldSpawnIntervalMs = 20_000L
 
     private lateinit var soundPool: SoundPool
     private var soundId = 0
 
-    var score: Int = 0; private set
-    var hits: Int = 0; private set
-    var misses: Int = 0; private set
-    val accuracy: Float
-        get() = if (hits + misses == 0) 0f else hits.toFloat() / (hits + misses) * 100f
-
-    var onScoreChanged: ((Int) -> Unit)? = null
-    var onStatsChanged: ((Int, Int, Float) -> Unit)? = null
     var onGameFinished: ((Int, Int, Int, Float) -> Unit)? = null
     var onTimeChanged: ((Int) -> Unit)? = null
 
     private var maxBugs = 10
     private var speedMultiplier = 1.0f
-    private var roundDuration = 60_000L
-    private var startTime = 0L
-    private var isRunning = false
-
     private var spawnIntervalMs = 1000L
-    private var lastSpawnTime = 0L
-
     private var lastTimerUpdateSecond = -1L
 
     init {
@@ -99,40 +82,58 @@ class GameView @JvmOverloads constructor(
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type == Sensor.TYPE_ACCELEROMETER) {
-            tiltX = -event.values[0]
-            tiltY = event.values[1]
+            val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                context.display?.rotation ?: Surface.ROTATION_0
+            } else {
+                @Suppress("DEPRECATION")
+                (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.rotation
+            }
+
+            val x = event.values[0]
+            val y = event.values[1]
+
+            when (rotation) {
+                Surface.ROTATION_0 -> {
+                    tiltX = -x
+                    tiltY = y
+                }
+                Surface.ROTATION_90 -> {
+                    tiltX = y
+                    tiltY = x
+                }
+                Surface.ROTATION_180 -> {
+                    tiltX = x
+                    tiltY = -y
+                }
+                Surface.ROTATION_270 -> {
+                    tiltX = -y
+                    tiltY = -x
+                }
+            }
         }
     }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-    }
-
-    fun setGoldRate(rate: Double) {
-        this.goldRate = rate
-    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     fun startGame(maxBugs: Int, speed: Int, roundDurationSec: Int, bonusIntervalSec: Int) {
         this.maxBugs = maxBugs
         this.speedMultiplier = speed / 5f
-        this.roundDuration = roundDurationSec * 1000L
         this.spawnIntervalMs = (700f / speedMultiplier).coerceAtLeast(200f).toLong()
-        this.bonusIntervalMs = bonusIntervalSec * 1000L
 
-        bugs.clear()
-        score = 0
-        hits = 0
-        misses = 0
-        isRunning = true
-        isTiltModeActive = false
-        tiltModeEndTime = 0L
-        bonusActive = false
-        startTime = System.currentTimeMillis()
-        lastSpawnTime = startTime
-        lastBonusTime = startTime
-        lastGoldSpawnTime = startTime
+        viewModel?.resetGame()
 
-        onScoreChanged?.invoke(score)
-        onStatsChanged?.invoke(hits, misses, accuracy)
+        viewModel?.apply {
+            isGameRunning = true
+            startTime = System.currentTimeMillis()
+            roundDuration = roundDurationSec * 1000L
+            bonusIntervalMs = bonusIntervalSec * 1000L
+            lastSpawnTime = startTime
+            lastBonusTime = startTime
+            lastGoldSpawnTime = startTime
+            bonusActive = false
+            isTiltModeActive = false
+            tiltModeEndTime = 0L
+        }
 
         onTimeChanged?.invoke(roundDurationSec)
         lastTimerUpdateSecond = roundDurationSec.toLong()
@@ -141,18 +142,24 @@ class GameView @JvmOverloads constructor(
         handler.post(gameLoop)
     }
 
-    fun stopGame() {
-        isRunning = false
+    fun resumeGame() {
+        if (viewModel?.isGameRunning == true) {
+            handler.post(gameLoop)
+        }
+    }
+
+    fun pauseGame() {
         handler.removeCallbacks(gameLoop)
     }
 
     private val gameLoop = object : Runnable {
         override fun run() {
-            if (!isRunning) return
+            val vm = viewModel ?: return
+            if (!vm.isGameRunning) return
 
             val now = System.currentTimeMillis()
-            val elapsed = now - startTime
-            val remainingMs = roundDuration - elapsed
+            val elapsed = now - vm.startTime
+            val remainingMs = vm.roundDuration - elapsed
 
             if (remainingMs <= 0) {
                 onTimeChanged?.invoke(0)
@@ -160,8 +167,8 @@ class GameView @JvmOverloads constructor(
                 return
             }
 
-            if (isTiltModeActive && now >= tiltModeEndTime) {
-                isTiltModeActive = false
+            if (vm.isTiltModeActive && now >= vm.tiltModeEndTime) {
+                vm.isTiltModeActive = false
             }
 
             val remainingSec = (remainingMs / 1000).toInt()
@@ -170,19 +177,19 @@ class GameView @JvmOverloads constructor(
                 onTimeChanged?.invoke(remainingSec)
             }
 
-            if (!bonusActive && now - lastBonusTime >= bonusIntervalMs) {
+            if (!vm.bonusActive && now - vm.lastBonusTime >= vm.bonusIntervalMs) {
                 spawnBonus()
-                lastBonusTime = now
+                vm.lastBonusTime = now
             }
 
-            if (now - lastGoldSpawnTime >= goldSpawnIntervalMs) {
+            if (now - vm.lastGoldSpawnTime >= vm.goldSpawnIntervalMs) {
                 spawnGoldBug()
-                lastGoldSpawnTime = now
+                vm.lastGoldSpawnTime = now
             }
 
-            if (bugs.size < maxBugs && now - lastSpawnTime >= spawnIntervalMs) {
+            if (bugs.size < maxBugs && now - vm.lastSpawnTime >= spawnIntervalMs) {
                 spawnBug()
-                lastSpawnTime = now
+                vm.lastSpawnTime = now
             }
 
             updateBugs()
@@ -192,15 +199,23 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun finishGame() {
-        isRunning = false
+        viewModel?.isGameRunning = false
         handler.removeCallbacks(gameLoop)
-        onGameFinished?.invoke(score, hits, misses, accuracy)
+
+        val finalScore = viewModel?.score?.value ?: 0
+        val finalHits = viewModel?.hits?.value ?: 0
+        val finalMisses = viewModel?.misses?.value ?: 0
+        val finalAccuracy = viewModel?.accuracy?.value ?: 0f
+
+        onGameFinished?.invoke(finalScore, finalHits, finalMisses, finalAccuracy)
     }
 
     private fun spawnBonus() {
-        bonusX = Random.nextFloat() * (width - 100f)
-        bonusY = Random.nextFloat() * (height - 100f)
-        bonusActive = true
+        viewModel?.apply {
+            bonusX = Random.nextFloat() * (width - 100f)
+            bonusY = Random.nextFloat() * (height - 100f)
+            bonusActive = true
+        }
     }
 
     private fun spawnBug() {
@@ -252,10 +267,12 @@ class GameView @JvmOverloads constructor(
     }
 
     private fun updateBugs() {
+        val vm = viewModel ?: return
         val w = width.toFloat()
         val h = height.toFloat()
+
         bugs.forEach { bug ->
-            if (isTiltModeActive) {
+            if (vm.isTiltModeActive) {
                 bug.x += tiltX * 1.5f
                 bug.y += tiltY * 0.8f
             } else {
@@ -271,38 +288,37 @@ class GameView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val vm = viewModel ?: return
+
         bugs.forEach { bug ->
             val drawable = ContextCompat.getDrawable(context, bug.type.drawableResId) ?: return@forEach
             drawable.setBounds(
-                bug.x.toInt(),
-                bug.y.toInt(),
-                (bug.x + bug.size).toInt(),
-                (bug.y + bug.size).toInt()
+                bug.x.toInt(), bug.y.toInt(),
+                (bug.x + bug.size).toInt(), (bug.y + bug.size).toInt()
             )
             drawable.draw(canvas)
         }
 
-        if (bonusActive) {
+        if (vm.bonusActive) {
             val bonusDrawable = ContextCompat.getDrawable(context, R.drawable.ic_bonus)
             bonusDrawable?.setBounds(
-                bonusX.toInt(),
-                bonusY.toInt(),
-                (bonusX + 100).toInt(),
-                (bonusY + 100).toInt()
+                vm.bonusX.toInt(), vm.bonusY.toInt(),
+                (vm.bonusX + 100).toInt(), (vm.bonusY + 100).toInt()
             )
             bonusDrawable?.draw(canvas)
         }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!isRunning) return false
+        val vm = viewModel ?: return false
+        if (!vm.isGameRunning) return false
         if (event.action != MotionEvent.ACTION_DOWN) return false
 
-        if (bonusActive && event.x >= bonusX && event.x <= bonusX + 100
-            && event.y >= bonusY && event.y <= bonusY + 100) {
-            bonusActive = false
-            isTiltModeActive = true
-            tiltModeEndTime = System.currentTimeMillis() + 7000L
+        if (vm.bonusActive && event.x >= vm.bonusX && event.x <= vm.bonusX + 100
+            && event.y >= vm.bonusY && event.y <= vm.bonusY + 100) {
+            vm.bonusActive = false
+            vm.isTiltModeActive = true
+            vm.tiltModeEndTime = System.currentTimeMillis() + 7000L
             soundPool.play(soundId, 1f, 1f, 1, 0, 1f)
             invalidate()
             return true
@@ -315,21 +331,19 @@ class GameView @JvmOverloads constructor(
 
         if (hit != null) {
             bugs.remove(hit)
+            vm.addHit()
+
             if (hit.type == BugType.GOLD) {
-                val bonusScore = (goldRate * 0.001).toInt().coerceAtLeast(1)
-                score += bonusScore
+                val currentGoldRate = vm.goldRate.value
+                val bonusScore = (currentGoldRate * 0.001).toInt().coerceAtLeast(1)
+                vm.addScore(bonusScore)
             } else {
-                score += hit.score
+                vm.addScore(hit.score)
             }
-            hits++
-
         } else {
-            score = (score - 1).coerceAtLeast(0)
-            misses++
+            vm.addMiss()
+            vm.deductScore(1)
         }
-
-        onScoreChanged?.invoke(score)
-        onStatsChanged?.invoke(hits, misses, accuracy)
 
         invalidate()
         return true
