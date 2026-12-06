@@ -21,14 +21,19 @@ import com.example.bugsgame.GameViewModel
 import com.example.bugsgame.R
 import com.example.bugsgame.model.Bug
 import com.example.bugsgame.model.BugType
+import com.example.bugsgame.utils.HapticManager
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import kotlin.random.Random
 
 class GameView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
-) : View(context, attrs), SensorEventListener {
+) : View(context, attrs), SensorEventListener, KoinComponent {
 
     var viewModel: GameViewModel? = null
+
+    private val hapticManager: HapticManager by inject()
 
     private val bugs: MutableList<Bug>
         get() = viewModel?.bugs ?: mutableListOf()
@@ -312,26 +317,44 @@ class GameView @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val vm = viewModel ?: return false
         if (!vm.isGameRunning) return false
-        if (event.action != MotionEvent.ACTION_DOWN) return false
 
-        if (vm.bonusActive && event.x >= vm.bonusX && event.x <= vm.bonusX + 100
-            && event.y >= vm.bonusY && event.y <= vm.bonusY + 100) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN,
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val pointerIndex = event.actionIndex
+                val touchX = event.getX(pointerIndex)
+                val touchY = event.getY(pointerIndex)
+
+                handlePointerTouch(vm, touchX, touchY)
+                invalidate()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    private fun handlePointerTouch(vm: GameViewModel, touchX: Float, touchY: Float) {
+        if (vm.bonusActive &&
+            touchX >= vm.bonusX && touchX <= vm.bonusX + 100 &&
+            touchY >= vm.bonusY && touchY <= vm.bonusY + 100
+        ) {
             vm.bonusActive = false
             vm.isTiltModeActive = true
             vm.tiltModeEndTime = System.currentTimeMillis() + 7000L
             soundPool.play(soundId, 1f, 1f, 1, 0, 1f)
-            invalidate()
-            return true
+            hapticManager.vibrateBonus()
+            return
         }
 
-        val hit = bugs.firstOrNull { bug ->
-            event.x >= bug.x && event.x <= bug.x + bug.size &&
-                    event.y >= bug.y && event.y <= bug.y + bug.size
+        val hit = bugs.lastOrNull { bug ->
+            touchX >= bug.x && touchX <= bug.x + bug.size &&
+                    touchY >= bug.y && touchY <= bug.y + bug.size
         }
 
         if (hit != null) {
             bugs.remove(hit)
             vm.addHit()
+            hapticManager.vibrateHit()
 
             if (hit.type == BugType.GOLD) {
                 val currentGoldRate = vm.goldRate.value
@@ -343,10 +366,8 @@ class GameView @JvmOverloads constructor(
         } else {
             vm.addMiss()
             vm.deductScore(1)
+            hapticManager.vibrateMiss()
         }
-
-        invalidate()
-        return true
     }
 
     fun destroy() {
