@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">BugsGame</string>
+    <string name="tournament_score_format">%1$d очк.</string>
+    <string name="tournament_stats_format">Попадания: %1$d | Промахи: %2$d | Точность: %3$.1f%%</string>
+    <string name="tournament_player_title">Турнир: %1$s</string>
+    <string name="tournament_progress_format">Ход %1$d из %2$d</string>
+    <string name="tournament_next_player_format">Очередь игрока:\n%1$s</string>
+    <string name="score_format">Очки: %1$d</string>
+    <string name="accuracy_format">Точность: %1$.1f%%</string>
+    <string name="gold_rate_format">Золото: %1$.2f ₽</string>
 </resources>
